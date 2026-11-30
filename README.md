@@ -22,6 +22,9 @@ gyroidhub, and the build applies them to the release named in `upstream.env`:
 3. Build both architectures with `build/release.sh gyroidhub <branch>` in openprinthq-deploy, open it, and
    merge the pull request. The installer then pins the new image by digest.
 
+The image is `ghcr.io/norjms/gyroidhub`, tagged `sha-<commit>`, the GyroidVault version without its `v` and
+`latest`. The installer pins `gyroidhub:2.3.1` (GyroidVault v2.3.1), the version hub.artisanprints.us runs.
+
 Only published releases are taken; pre-releases, drafts, branches and nightly builds never are.
 
 ## Running it
@@ -34,6 +37,8 @@ The installer runs it. The settings it uses:
 | `AHI_SSO=1` | Sign in through the OIDC provider directly, without a login dialog. |
 | `AHI_SETTING_<KEY>` | Written to GyroidVault's settings at every start, for example `AHI_SETTING_OIDC_ISSUER_URL`. |
 | `LIBRARY_PATH` | The model library, `/library` by default. |
+| `AHI_RESCAN_SECONDS` | How soon new models show after the hub touches `<library>/.rescan`, 15 seconds by default. |
+| `AHI_CA_PEM` | The installation's own certificate authority, for a hub used only at home, so signing in through Authelia works. |
 
 ## Licence
 
