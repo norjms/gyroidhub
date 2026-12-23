@@ -18,13 +18,23 @@ RUN python3 /convert/convert.py /src
 
 FROM node:22-alpine
 ARG GYROIDVAULT_VERSION
+# The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
+ARG OS_UPDATES=2026-12-23
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=convert /src/package*.json ./
 # better-sqlite3 builds from source on Alpine; the compilers are removed again in the same layer.
+# GyroidVault's own list still names libraries with known weaknesses in reading uploads and sending mail; these are
+# the versions with the fixes, for the same calls. Drop a line once GyroidVault asks for that version or a newer one.
+# npm and its companions are only needed for this step, so they do not ship.
+ARG LIBRARIES="multer@2.5.0 nodemailer@10.0.10 adm-zip@0.6.1"
 RUN apk add --no-cache --virtual .build python3 make g++ \
  && npm ci --omit=dev \
+ && npm install --omit=dev --no-audit --no-fund $LIBRARIES \
+ && npm update --omit=dev --no-audit --no-fund proxy-addr body-parser ip-address \
  && apk del .build \
- && npm cache clean --force
+ && npm cache clean --force \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-v*
 COPY --from=convert /src/ ./
 COPY LICENSE /app/LICENSE.gyroidhub
 RUN mkdir -p /app/data/uploads
