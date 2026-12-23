@@ -34,7 +34,7 @@ The installer runs it. The settings it uses:
 | Variable | Meaning |
 |---|---|
 | `AHI_BASE_PATH` | The path it is served under, such as `/apps/models`. A proxy may forward the path whole or strip it. |
-| `AHI_SSO=1` | Sign in through the OIDC provider directly, without a login dialog. |
+| `AHI_SSO=1` | Sign in through the OIDC provider directly, without a login dialog. The proxy asks Authelia about every request and names the person in `Remote-User`; this app's own cookie then counts only for that person and is renewed twice a day. The app must not be reachable around the proxy. |
 | `AHI_SETTING_<KEY>` | Written to GyroidVault's settings at every start, for example `AHI_SETTING_OIDC_ISSUER_URL`. |
 | `LIBRARY_PATH` | The model library, `/library` by default. |
 | `AHI_RESCAN_SECONDS` | How soon new models show after the hub touches `<library>/.rescan`, 15 seconds by default. |

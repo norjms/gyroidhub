@@ -7,6 +7,9 @@
 // - AHI_SETTING_<KEY>=value: written to system_settings at every start, so the installer, not a person in
 //   the settings page, decides sign-in and features (key lowercased: AHI_SETTING_OIDC_ENABLED -> oidc_enabled).
 // - AHI_SSO=1: the browser is told to sign in through the OIDC provider without showing a login dialog.
+//   The proxy asks Authelia about every request and names the person in Remote-User, which only the proxy can set:
+//   this app is on no published port. The app's own cookie counts only for that person, and nothing of a page or an
+//   API answer stays in the browser.
 // - The library is scanned at start and whenever <library>/.rescan changes: the hub touches that file after it
 //   writes models (as it does for Manyfold), so new models show within AHI_RESCAN_SECONDS (15 by default).
 'use strict';
@@ -23,6 +26,42 @@ function prefixed(url) {
   return BASE + url;
 }
 
+const SSO = process.env.AHI_SSO === '1';
+
+// The login the proxy vouches for, or undefined without one (an installation whose proxy does not ask Authelia).
+function login(req) {
+  const name = req.headers['remote-user'];
+  return SSO && typeof name === 'string' && name ? name.toLowerCase() : undefined;
+}
+
+// A cookie from someone else's sign-in, or from before sign-ins were named, is nobody's: the page then signs in
+// through Authelia, which knows who this is.
+function onePerson(req, res, next) {
+  const who = login(req);
+  const token = req.cookies && req.cookies.pv_token;
+  if (who && token) {
+    const { getJwtSecret } = require('./middleware/auth');
+    let sso;
+    try {
+      sso = require('jsonwebtoken').verify(token, getJwtSecret()).sso;
+    } catch (e) {
+      sso = null;
+    }
+    if (sso !== who) {
+      delete req.cookies.pv_token;
+      res.clearCookie('pv_token');
+    }
+  }
+  next();
+}
+
+function notKept(req, res, next) {
+  const file = req.path.startsWith('/library-files/') || req.path.startsWith('/uploads/');
+  if (file) res.set('Cache-Control', 'private, no-cache');
+  else if (!/^\/(js|css|img|fonts|favicon|icon)/.test(req.path)) res.set('Cache-Control', 'no-store');
+  next();
+}
+
 function routes(app) {
   if (BASE) {
     app.use((req, res, next) => {
@@ -37,6 +76,7 @@ function routes(app) {
       next();
     });
   }
+  if (SSO) app.use(notKept, onePerson);
   app.get('/ahi-config.js', (req, res) => {
     const config = { sso: process.env.AHI_SSO === '1', base: BASE };
     res.set('Cache-Control', 'no-store');
@@ -99,4 +139,4 @@ function start() {
   watch();
 }
 
-module.exports = { routes, seed, start, prefixed };
+module.exports = { routes, seed, start, prefixed, login, onePerson };
