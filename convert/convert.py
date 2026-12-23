@@ -12,7 +12,9 @@ The same steps run for every release, with no judgement involved:
 2. Sign-in. Settings are seeded from the environment at every start (AHI_SETTING_<KEY>=value), which is how
    the installer turns on OIDC with Authelia, turns off local registration and requires a sign-in. With
    AHI_SSO=1 the login dialog sends people straight to Authelia, so someone signed in to the hub is signed
-   in here without seeing a second sign-in.
+   in here without seeing a second sign-in. The proxy asks Authelia about every request, so nothing here is
+   seen without that sign-in, and this app's own cookie counts only for the person Authelia names. Every page
+   loads the hub's session guard, and signing out here signs out of all of OpenPrintHQ.
 3. Look. OpenPrintHQ's glass theme (public/css/ahi-theme.css) is loaded after GyroidVault's own stylesheet,
    the theme and accent pickers are fixed to it, and the brand reads OpenPrintHQ. The update check and the
    donation links of the upstream project are taken out; its name, licence and source stay in the footer and
@@ -89,6 +91,11 @@ def server(root: Path) -> None:
     (root / "ahi-start.sh").chmod(0o755)
     edit(root, "server/index.js", "app.use(cookieParser());", "app.use(cookieParser());\nrequire('./ahi').routes(app);")
     edit(root, "server/index.js", "await initDatabase();", "await initDatabase();\n  require('./ahi').start();")
+    # The cookie says which sign-in it came from (server/ahi.js checks it on every request), and it is renewed
+    # through Authelia twice a day, so a group that changed there is not remembered here for a month.
+    edit(root, "server/routes/auth.js", "jwt.sign({ id: user.id, role: user.role, csrfToken }, getJwtSecret(), { expiresIn: '30d' })",
+         "jwt.sign({ id: user.id, role: user.role, csrfToken, sso: require('../ahi').login(req) }, getJwtSecret(), "
+         "{ expiresIn: process.env.AHI_SSO === '1' ? '12h' : '30d' })", count=2)
     # One way to authenticate to the token endpoint: the Basic header GyroidVault also sends. Authelia refuses
     # a client that authenticates twice, with the secret in the body as well.
     edit(root, "server/routes/auth.js", "tokenParams.set('client_secret', config.oidc_client_secret);",
@@ -101,6 +108,8 @@ def server(root: Path) -> None:
 
 def page(root: Path) -> None:
     html = "public/index.html"
+    # First of all: the hub's session guard, which empties the page when the sign-in is over.
+    edit(root, html, "<head>", '<head>\n  <script src="/session-guard.js"></script>')
     # One theme: OpenPrintHQ's, whatever the browser had saved.
     edit(root, html, "const t = localStorage.getItem('gv_theme') || 'glass';", "const t = 'glass';")
     edit(root, html, "const a = localStorage.getItem('gv_accent') || 'blue';", "const a = 'blue';")
@@ -138,6 +147,11 @@ def script(root: Path) -> None:
     # Signed in through Authelia: no second sign-in screen.
     edit(root, app, "showLogin() { ",
          "showLogin() { if (window.AHI && window.AHI.sso) { window.location.href = '/api/auth/oidc/login'; return; } ")
+    # Signing out here signs out of all of OpenPrintHQ.
+    edit(root, app, "localStorage.removeItem('pv_user');\n    this.currentUser = null;\n    this.toast('Logged out');",
+         "localStorage.removeItem('pv_user');\n    this.currentUser = null;\n"
+         "    if (window.AHI && window.AHI.sso) { window.location.href = '/auth/logout'; return; }\n"
+         "    this.toast('Logged out');")
     # The upstream project's release announcements are not OpenPrintHQ's: never opened on its own.
     edit(root, app, "checkWhatsNew() {", "checkWhatsNew() {\n    return;")
     # The name people read where the app names itself. GyroidVault's About panel keeps its name: it says what
