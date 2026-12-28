@@ -100,6 +100,10 @@ def server(root: Path) -> None:
     # a client that authenticates twice, with the secret in the body as well.
     edit(root, "server/routes/auth.js", "tokenParams.set('client_secret', config.oidc_client_secret);",
          "/* gyroidhub: the secret goes in the Basic header only */")
+    # GyroidVault's address for AI programs (since 2.5.0) asks nobody who they are, and one of its tools changes models.
+    # OpenPrintHQ has its own, in the hub, with team keys.
+    edit(root, "server/index.js", "app.use('/api/mcp', mcpRoutes);", "/* gyroidhub: no /api/mcp */")
+    edit(root, "server/index.js", "const mcpRoutes = require('./routes/mcp');\n", "")
     # Releases are taken by the build (upstream.env), never by the running app.
     edit(root, "server/routes/settings.js", "router.get('/system/updates', async (req, res) => {",
          "router.get('/system/updates', async (req, res) => {\n"

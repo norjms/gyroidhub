@@ -23,7 +23,7 @@ gyroidhub, and the build applies them to the release named in `upstream.env`:
    merge the pull request. The installer then pins the new image by digest.
 
 The image is `ghcr.io/norjms/gyroidhub`, tagged `sha-<commit>`, the GyroidVault version without its `v` and
-`latest`. The installer pins `gyroidhub:2.3.1` (GyroidVault v2.3.1), the version hub.artisanprints.us runs.
+`latest`. The installer pins the version it installs by digest.
 
 Only published releases are taken; pre-releases, drafts, branches and nightly builds never are.
 
