@@ -12,6 +12,9 @@
 //   API answer stays in the browser.
 // - The library is scanned at start and whenever <library>/.rescan changes: the hub touches that file after it
 //   writes models (as it does for Manyfold), so new models show within AHI_RESCAN_SECONDS (15 by default).
+// - AHI_OIDC_INTERNAL_URL: where this app itself reaches the OIDC provider, when it cannot use its public address
+//   (behind a proxy the person already runs, with a certificate this app does not know). Browsers keep going to the
+//   public one, which the provider is told, so its answers are the same.
 'use strict';
 
 const fs = require('fs');
@@ -134,9 +137,26 @@ function watch() {
   }, seconds * 1000).unref();
 }
 
+function inside(fetchPublic, issuer, internal) {
+  const from = issuer.replace(/\/+$/, '');
+  const to = internal.replace(/\/+$/, '');
+  const pub = new URL(from);
+  return function ahiFetch(url, options = {}) {
+    const asked = String(url);
+    if (asked !== from && !asked.startsWith(from + '/')) return fetchPublic(url, options);
+    const headers = new Headers(options.headers);
+    headers.set('X-Forwarded-Host', pub.host);
+    headers.set('X-Forwarded-Proto', pub.protocol.replace(':', ''));
+    return fetchPublic(to + asked.slice(from.length), { ...options, headers });
+  };
+}
+
 function start() {
+  const issuer = process.env.AHI_SETTING_OIDC_ISSUER_URL;
+  const internal = process.env.AHI_OIDC_INTERNAL_URL;
+  if (issuer && internal) globalThis.fetch = inside(globalThis.fetch, issuer, internal);
   seed();
   watch();
 }
 
-module.exports = { routes, seed, start, prefixed, login, onePerson };
+module.exports = { routes, seed, start, prefixed, login, onePerson, inside };
