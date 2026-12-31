@@ -38,6 +38,7 @@ The installer runs it. The settings it uses:
 | `AHI_SETTING_<KEY>` | Written to GyroidVault's settings at every start, for example `AHI_SETTING_OIDC_ISSUER_URL`. |
 | `LIBRARY_PATH` | The model library, `/library` by default. |
 | `AHI_RESCAN_SECONDS` | How soon new models show after the hub touches `<library>/.rescan`, 15 seconds by default. |
+| `AHI_OIDC_INTERNAL_URL` | Where this app itself reaches the OIDC provider, when it cannot use its public address, such as behind a proxy with a certificate it does not know. Browsers still go to the public one. |
 | `AHI_CA_PEM` | The installation's own certificate authority, for a hub used only at home, so signing in through Authelia works. |
 
 ## Licence
